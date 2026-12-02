@@ -1,35 +1,43 @@
 repo_root := justfile_directory()
 planning_justfile := env_var("HOME") / "gitclones/ai/planning/justfile"
 
+[private]
 derive-tags target="plans/features":
   @just --justfile {{planning_justfile}} derive-tags {{repo_root / target}}
 
+[private]
 check-schema target="plans/features":
   @just --justfile {{planning_justfile}} check-schema {{repo_root / target}} {{repo_root / ".nimbalyst/trackers"}}
 
+[private]
 dag target="plans/features" out="plans/plan-dag.md":
   @just --justfile {{planning_justfile}} dag {{repo_root / target}} {{repo_root / out}} {{repo_root / ".nimbalyst/trackers"}}
 
+[private]
 validate target="plans/features" schema_dir=".nimbalyst/trackers" out="plans/plan-dag.md":
   @just --justfile {{planning_justfile}} validate {{repo_root / target}} {{repo_root / schema_dir}} {{repo_root / out}}
 
+[private]
 install-planning-schemas dest=".nimbalyst/trackers":
   @just --justfile {{planning_justfile}} install-schemas {{repo_root / dest}}
 
-# Build recipes
+[private]
 build-hook:
   bun run build:hook
 
+[private]
 build-opencode:
   bun run build:opencode
 
+[private]
 build-vscode:
   bun run build:vscode
 
+[private]
 build:
   bun run build
 
-# Run each test file sequentially to prevent concurrent daemon/build explosions.
+[private]
 test:
   #!/usr/bin/env bash
   set -euo pipefail
@@ -60,3 +68,15 @@ test:
     pkill -9 -f "plannotator daemon" 2>/dev/null || true
   done
   exit $failed
+
+[doc("Run one test file or an exact case in that file.")]
+test-file file case="":
+    @ai-test-focus --runner bun --file {{quote(file)}} {{if case == "" { "" } else { "--case " + quote(case) }}}
+
+[private]
+test-commit:
+    @ai-review-ci local-check --scope staged
+
+[private]
+test-push:
+    @ai-review-ci local-check --scope push
